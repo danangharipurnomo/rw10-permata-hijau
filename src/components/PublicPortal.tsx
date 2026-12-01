@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRw10 } from '@/context/Rw10Context';
+import PkkPortal from '@/components/PkkPortal';
 import { ModalId } from '@/types/rw10';
 import { BERITA_CATEGORIES, DEFAULT_BERITA_IMG, UMKM_CATEGORIES } from '@/lib/defaultData';
 import {
@@ -215,7 +216,7 @@ export default function PublicPortal() {
 
       {/* STICKY RESPONSIVE NAVBAR */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-sm transition-all duration-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl 2xl:max-w-none mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16 md:h-20">
             <a href="#beranda" className="flex items-center gap-3 group">
               <div className="w-10 h-10 md:w-11 md:h-11 rounded-2xl bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white flex items-center justify-center shadow-md group-hover:scale-105 group-hover:shadow-emerald-500/20 transition-all duration-300">
@@ -237,7 +238,7 @@ export default function PublicPortal() {
             </a>
 
             {/* Desktop Navigation */}
-            <nav className="hidden lg:flex items-center gap-1">
+            <nav className="hidden 2xl:flex items-center gap-1">
               <a
                 href="#beranda"
                 className="px-3.5 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:text-emerald-700 hover:bg-emerald-50/80 transition"
@@ -452,6 +453,8 @@ export default function PublicPortal() {
                 </div>
               </div>
 
+              <PkkPortal variant="desktop" />
+
               {/* Menu CCTV RW 10 */}
               <button
                 type="button"
@@ -475,7 +478,7 @@ export default function PublicPortal() {
             </nav>
 
             {/* Mobile Hamburger Button & Quick Login */}
-            <div className="flex lg:hidden items-center gap-2">
+            <div className="flex 2xl:hidden items-center gap-2">
               {/* Menu CCTV RW 10 */}
               <button
                 type="button"
@@ -509,8 +512,7 @@ export default function PublicPortal() {
         </div>
 
         {/* Mobile Hamburger Accordion Menu */}
-        {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-slate-200 bg-white max-h-[82vh] overflow-y-auto shadow-xl">
+        <div className={`${mobileMenuOpen ? 'block' : 'hidden'} 2xl:hidden border-t border-slate-200 bg-white max-h-[82vh] overflow-y-auto shadow-xl`}>
             <div className="px-4 py-3 space-y-1">
               <a
                 href="#beranda"
@@ -753,6 +755,8 @@ export default function PublicPortal() {
                 )}
               </div>
 
+              <PkkPortal variant="mobile" onNavigate={() => setMobileMenuOpen(false)} />
+
               <div className="border-t border-slate-100 pt-1">
                 <button
                   type="button"
@@ -785,7 +789,6 @@ export default function PublicPortal() {
               </div>
             </div>
           </div>
-        )}
       </header>
 
       {/* HERO SECTION */}
