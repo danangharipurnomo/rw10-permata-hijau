@@ -1,0 +1,22 @@
+# TP PKK rollout (production migration applied; admin not activated)
+
+**Production state:** `supabase/migrations/20261201_rw10_pkk.sql` has been applied to project `jrralffixzrnrufenrxz` and its production schema/policies verified. Do **not** reapply this one-shot migration. There are currently **zero Supabase Auth users** in the project: no designated RW operator has confirmed an account or been granted PKK membership. Authorized manager writes cannot yet be exercised; local code is not deployed or browser-verified by this change.
+
+**Scope:** This migration adds only `rw10_pkk_private.pkk_members`, `public.rw10_pkk_entries` and `public.rw10_pkk_is_rw()`. The seven pre-existing `rw10_*` tables still have open `ALL true` policies; the existing dashboard/sessionStorage login remains insecure and **does not authorize TP PKK writes**. Do not reuse that dashboard for TP PKK management.
+
+## Prerequisites and order
+
+1. **Done:** The additive migration is applied on production project `jrralffixzrnrufenrxz`; schema and PKK policies were verified. The local CLI link/auth points to `muudpbpaojuevlpvdftz` (wrong project). **Do not run `supabase db push` or reapply this migration.** The seven older `rw10_*` tables remain outside this isolated PKK rollout.
+2. **Pending operator identity:** In production project's Authentication settings, verify email/password signup and **Confirm email** are enabled if the designated operator will use `/pkk/manage` → **Buat akun**. This is a **project-wide** Auth setting shared with other applications: review impact with their owner first; do not change it solely for PKK without approval. Add `https://rw10permatahijau.web.id/pkk/manage` to Auth **Redirect URLs** (plus any separately reviewed preview domain); the form sets `emailRedirectTo` to the current origin's `/pkk/manage`. Check the confirmation email and redirect. If signup is disabled, an owner can instead create/invite the operator via **Authentication → Users**. Do not ask anyone to send a password or confirmation code. After confirmation, verify the actual designated operator's email and `email_confirmed_at` in Auth Users and copy the UUID. A signup response or email alone does **not** prove ownership or grant manager rights. With zero Auth users currently, this step is unavoidable before granting membership.
+3. **Pending membership:** In the **same project's SQL Editor as owner**, replace only the UUID placeholder below with that verified Auth Users UUID, then execute:
+
+   ```sql
+   INSERT INTO rw10_pkk_private.pkk_members (user_id, role)
+   VALUES ('<verified-auth-user-uuid>'::uuid, 'RW');
+   ```
+
+   Confirm with `SELECT user_id, role FROM rw10_pkk_private.pkk_members WHERE user_id = '<verified-auth-user-uuid>'::uuid;`. Only an owner/privileged SQL operator may grant or revoke membership; there is **no client enrollment flow**. To revoke: `DELETE FROM rw10_pkk_private.pkk_members WHERE user_id = '<verified-auth-user-uuid>'::uuid;` (authorization changes take effect on the next RLS evaluation).
+4. **Pending API/deployment checks:** Ensure deployment/runtime `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are the **publishable URL/key of `jrralffixzrnrufenrxz`**, not the unrelated linked project. Do not put a service-role key in Next public variables. Deploy the reviewed app separately; no deployment was performed in this code-review change. The RW then logs into `/pkk/manage` with their confirmed Supabase Auth account. Check a non-member can read *published* rows but cannot read drafts, insert, update, or delete (and `rw10_pkk_is_rw()` returns false). Check the RW can manage drafts and publication, and anonymous users can only read published rows. A visible editor is not proof of access; verify both write success and denial via actual requests.
+5. For photos, obtain permission and add reviewed real image files under `public/pkk/` in a separate deployment **before** saving a `/pkk/name.webp` path. The editor does not accept external URLs, data URLs, or uploads. Confirm image URL returns the expected image; an arbitrary path would otherwise render broken. Published names/photos must be verified, not demo placeholders.
+
+The production migration was applied and verified before this code-review change; this change performs no production SQL/Auth/API write or deployment. Local UI tests and production policy inspection do not replace authorized and denied CRUD checks with real accounts after operator enrollment.

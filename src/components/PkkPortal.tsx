@@ -1,18 +1,31 @@
 'use client';
+/* eslint-disable @next/next/no-img-element -- approved local /public/pkk/ images have unknown dimensions */
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
+import { listPkkEntries, type PkkEntry } from '../lib/pkk';
 
 const POKJA = ['Pokja I', 'Pokja II', 'Pokja III', 'Pokja IV'] as const;
 type PkkView = 'bagan' | 'galeri' | (typeof POKJA)[number];
 
-/** Public-only shell. Officer names/photos remain blank until verified data has a protected backend. */
+/** Public views render only published entries from the isolated PKK backend. */
 export default function PkkPortal({ variant, onNavigate }: { variant: 'desktop' | 'mobile'; onNavigate?: () => void }) {
   const [expanded, setExpanded] = useState(false);
   const [view, setView] = useState<PkkView | null>(null);
+  const [entries, setEntries] = useState<PkkEntry[]>([]);
+  const [loadError, setLoadError] = useState('');
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const isOpen = view !== null;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    listPkkEntries().then((data) => { if (active) { setEntries(data.filter((entry) => entry.published)); setLoadError(''); } })
+      .catch(() => { if (active) { setEntries([]); setLoadError('Data TP PKK belum dapat dimuat.'); } });
+    return () => { active = false; };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -44,6 +57,8 @@ export default function PkkPortal({ variant, onNavigate }: { variant: 'desktop' 
 
   const open = (next: PkkView) => {
     setExpanded(false);
+    setEntries([]);
+    setLoadError('');
     setView(next);
     onNavigate?.();
   };
@@ -54,6 +69,10 @@ export default function PkkPortal({ variant, onNavigate }: { variant: 'desktop' 
   ];
   const title = view === 'bagan' ? 'Tim Pengurus TP PKK RW 10' :
     view === 'galeri' ? 'Galeri Kegiatan TP PKK RW 10' : `${view} TP PKK RW 10`;
+  const visible = entries.filter((entry) => entry.section === view);
+  const officers = (role: string) => visible.filter((entry) => entry.role.trim().toLowerCase() === role.toLowerCase());
+  const officerDetail = (entry: PkkEntry) => <><p>{entry.name}</p>{entry.caption && <p>{entry.caption}</p>}
+    {entry.photo_path && <img src={entry.photo_path} alt={entry.name} className="mx-auto max-h-48 rounded-lg" />}</>;
 
   return (
     <>
@@ -74,6 +93,7 @@ export default function PkkPortal({ variant, onNavigate }: { variant: 'desktop' 
                 {item.label}
               </button>
             ))}
+            <Link href="/pkk/manage" className="block px-3 py-2 text-sm text-teal-700 hover:bg-emerald-50">Kelola TP PKK (RW)</Link>
           </div>
         )}
       </div>
@@ -87,19 +107,26 @@ export default function PkkPortal({ variant, onNavigate }: { variant: 'desktop' 
               <button type="button" onClick={() => setView(null)} aria-label="Tutup TP PKK"
                 className="rounded-full px-3 py-1 text-xl text-slate-500 hover:bg-slate-100">×</button>
             </header>
+            {loadError && <p role="alert" className="py-3 text-red-700">{loadError}</p>}
             {view === 'bagan' && (
               <div className="space-y-5 py-6 text-center">
                 <div className="mx-auto max-w-xs rounded-2xl bg-teal-700 p-4 text-white">
                   <p className="text-xs font-bold uppercase">Ketua TP PKK RW 10</p>
-                  <p>Belum ada data pengurus.</p>
+                  {officers('Ketua').map((entry) => <div key={entry.id}>{officerDetail(entry)}</div>)}
+                  {visible.length === 0 && <p>Belum ada data pengurus.</p>}
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {['Wakil Ketua', 'Sekretaris', 'Bendahara'].map((role) => (
                     <div key={role} className="rounded-2xl border border-teal-200 bg-teal-50 p-4">
-                      <h3 className="font-bold text-teal-800">{role}</h3><p className="text-sm text-slate-500">Belum tersedia</p>
+                      <h3 className="font-bold text-teal-800">{role}</h3>{officers(role).length
+                        ? officers(role).map((entry) => <div key={entry.id}>{officerDetail(entry)}</div>)
+                        : <p className="text-sm text-slate-500">Belum tersedia</p>}
                     </div>
                   ))}
                 </div>
+                {visible.filter((entry) => !['ketua', 'wakil ketua', 'sekretaris', 'bendahara'].includes(entry.role.trim().toLowerCase())).map((entry) => <article key={entry.id} className="rounded-xl border p-3">
+                  <strong>{entry.role}</strong>{officerDetail(entry)}
+                </article>)}
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {POKJA.map((name) => (
                     <button key={name} type="button" onClick={() => setView(name)}
@@ -121,13 +148,22 @@ export default function PkkPortal({ variant, onNavigate }: { variant: 'desktop' 
                 ))}</div>
                 <div className="rounded-2xl border border-teal-200 bg-teal-50 p-5">
                   <h3 className="font-bold text-teal-800">Koordinator {view}</h3>
-                  <p className="text-sm text-slate-500">Belum tersedia</p>
+                  {officers('Koordinator').length
+                    ? officers('Koordinator').map((entry) => <div key={entry.id}>{officerDetail(entry)}</div>)
+                    : <p className="text-sm text-slate-500">Belum tersedia</p>}
                 </div>
                 <h3 className="text-sm font-bold text-slate-700">Daftar Anggota</h3>
-                <p className="text-sm text-slate-500">Belum ada data anggota.</p>
+                {visible.length === 0 && <p className="text-sm text-slate-500">Belum ada data anggota.</p>}
+                {visible.filter((entry) => entry.role.trim().toLowerCase() !== 'koordinator').map((entry) => <article key={entry.id} className="rounded-xl border p-3">
+                  <strong>{entry.role}</strong>{officerDetail(entry)}
+                </article>)}
               </div>
             )}
-            {view === 'galeri' && <p className="py-10 text-center text-sm text-slate-500">Belum ada foto kegiatan TP PKK.</p>}
+            {view === 'galeri' && (entries.filter((entry) => entry.section === 'galeri').length === 0
+              ? <p className="py-10 text-center text-sm text-slate-500">Belum ada foto kegiatan TP PKK.</p>
+              : <div className="grid gap-4 py-5 sm:grid-cols-2">{entries.filter((entry) => entry.section === 'galeri').map((entry) => <figure key={entry.id} className="rounded-xl border p-3">
+                <img src={entry.photo_path} alt={entry.caption} className="w-full rounded-lg object-cover" /><figcaption className="mt-2">{entry.caption}</figcaption>
+              </figure>)}</div>)}
           </section>
         </div>, document.body
       )}

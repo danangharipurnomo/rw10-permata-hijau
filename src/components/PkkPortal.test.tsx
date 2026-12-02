@@ -1,14 +1,95 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import PkkPortal from './PkkPortal';
+import { listPkkEntries } from '../lib/pkk';
+
+vi.mock('../lib/pkk', () => ({ listPkkEntries: vi.fn().mockResolvedValue([]) }));
 
 afterEach(cleanup);
 
 describe('public TP PKK', () => {
+  it('shows real bagan officers in their roles without contradictory vacant placeholders', async () => {
+    vi.mocked(listPkkEntries).mockResolvedValueOnce([
+      { id: '1', section: 'bagan', role: 'Ketua', name: 'Official chair', caption: '', photo_path: '', published: true, sort_order: 0 },
+      { id: '2', section: 'bagan', role: 'Wakil Ketua', name: 'Official deputy', caption: '', photo_path: '', published: true, sort_order: 1 },
+    ]);
+    render(<PkkPortal variant="desktop" />);
+    fireEvent.click(screen.getByRole('button', { name: 'TP PKK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tim Pengurus (Bagan)' }));
+    const dialog = screen.getByRole('dialog');
+    await within(dialog).findByText('Official deputy');
+    expect(within(dialog).getByText('Official chair')).toBeTruthy();
+    expect(within(dialog).getAllByText('Belum tersedia')).toHaveLength(2);
+    expect(within(dialog).queryByText('Belum ada data pengurus.')).toBeNull();
+  });
+  it('shows a real Pokja coordinator instead of a vacant coordinator placeholder', async () => {
+    vi.mocked(listPkkEntries).mockResolvedValueOnce([
+      { id: '3', section: 'Pokja I', role: 'Koordinator', name: 'Official coordinator', caption: '', photo_path: '', published: true, sort_order: 0 },
+    ]);
+    render(<PkkPortal variant="desktop" />);
+    fireEvent.click(screen.getByRole('button', { name: 'TP PKK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pokja I' }));
+    const dialog = screen.getByRole('dialog');
+    await within(dialog).findByText('Official coordinator');
+    expect(within(dialog).queryByText('Belum tersedia')).toBeNull();
+    expect(within(dialog).queryByText('Belum ada data anggota.')).toBeNull();
+  });
+  it('hides prior entries immediately while a reopened view is fetching', async () => {
+    let resolveReopen!: (entries: Awaited<ReturnType<typeof listPkkEntries>>) => void;
+    vi.mocked(listPkkEntries).mockResolvedValueOnce([
+      { id: '1', section: 'bagan', role: 'Ketua', name: 'Old officer', caption: '', photo_path: '', published: true, sort_order: 0 },
+    ]).mockImplementationOnce(() => new Promise((resolve) => { resolveReopen = resolve; }));
+    render(<PkkPortal variant="desktop" />);
+    fireEvent.click(screen.getByRole('button', { name: 'TP PKK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tim Pengurus (Bagan)' }));
+    await screen.findByText('Old officer');
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup TP PKK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'TP PKK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tim Pengurus (Bagan)' }));
+    expect(screen.queryByText('Old officer')).toBeNull();
+    resolveReopen([]);
+  });
+  it('removes previously displayed entries when a reopened fetch fails', async () => {
+    vi.mocked(listPkkEntries).mockResolvedValueOnce([
+      { id: '1', section: 'bagan', role: 'Ketua', name: 'Old officer', caption: '', photo_path: '', published: true, sort_order: 0 },
+    ]).mockRejectedValueOnce(new Error('offline'));
+    render(<PkkPortal variant="desktop" />);
+    fireEvent.click(screen.getByRole('button', { name: 'TP PKK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tim Pengurus (Bagan)' }));
+    await screen.findByText('Old officer');
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup TP PKK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'TP PKK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tim Pengurus (Bagan)' }));
+    await screen.findByRole('alert');
+    expect(screen.queryByText('Old officer')).toBeNull();
+  });
+  it('offers a dedicated management route independent of the legacy dashboard', () => {
+    const route = readFileSync(resolve(process.cwd(), 'src/app/pkk/manage/page.tsx'), 'utf8');
+    expect(route).toContain('<PkkManage />');
+    const portal = readFileSync(resolve(process.cwd(), 'src/components/PkkPortal.tsx'), 'utf8');
+    expect(portal).toContain('href="/pkk/manage"');
+  });
+  it('shows verified published officer and gallery entries loaded from the isolated PKK table', async () => {
+    vi.mocked(listPkkEntries).mockResolvedValueOnce([
+      { id: '1', section: 'bagan', role: 'Ketua', name: 'Nama Resmi', caption: '', photo_path: '', published: true, sort_order: 0 },
+      { id: '2', section: 'galeri', role: '', name: '', caption: 'Kegiatan resmi', photo_path: '/pkk/resmi.webp', published: true, sort_order: 1 },
+    ]).mockResolvedValueOnce([
+      { id: '1', section: 'bagan', role: 'Ketua', name: 'Nama Resmi', caption: '', photo_path: '', published: true, sort_order: 0 },
+      { id: '2', section: 'galeri', role: '', name: '', caption: 'Kegiatan resmi', photo_path: '/pkk/resmi.webp', published: true, sort_order: 1 },
+    ]);
+    render(<PkkPortal variant="desktop" />);
+    fireEvent.click(screen.getByRole('button', { name: 'TP PKK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tim Pengurus (Bagan)' }));
+    await waitFor(() => expect(screen.getByText('Nama Resmi')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup TP PKK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'TP PKK' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Galeri Kegiatan' }));
+    expect((await screen.findByAltText('Kegiatan resmi')).getAttribute('src')).toBe('/pkk/resmi.webp');
+  });
   it('is reachable in both desktop and mobile navigation without an unprotected write path', () => {
     const portal = readFileSync(resolve(process.cwd(), 'src/components/PublicPortal.tsx'), 'utf8');
     expect(portal).toContain('<PkkPortal variant="desktop" />');
