@@ -10,6 +10,8 @@ import {
 } from '@/lib/defaultData';
 import { formatRupiah, sanitizeWa, triggerCsvDownload } from '@/lib/utils';
 import { AdminTab, BidangItem, RtKey } from '@/types/rw10';
+import { supabase } from '@/lib/supabaseClient';
+import PkkManage from './PkkManage';
 
 export default function AdminDashboard() {
   const {
@@ -97,6 +99,8 @@ export default function AdminDashboard() {
   const scopeRt = isRt ? session?.rtScope : null;
 
   const logoutAdmin = () => {
+    // Also end any TP PKK (Supabase Auth) session so a shared device does not stay signed in.
+    if (supabase) void supabase.auth.signOut().catch(() => {});
     setSession(null);
     setViewMode('public');
     showToast('Anda telah keluar dari Dashboard Pengurus.', 'info');
@@ -550,6 +554,13 @@ export default function AdminDashboard() {
               >
                 <i className="fa-solid fa-newspaper w-5 text-center text-rose-400" /> Berita, Agenda
                 &amp; UMKM
+              </button>
+              <button
+                type="button"
+                onClick={() => selectTab('pkk')}
+                className={navBtnClass('pkk')}
+              >
+                <i className="fa-solid fa-people-group w-5 text-center text-pink-400" /> Kelola TP PKK
               </button>
             </>
           )}
@@ -2261,6 +2272,9 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+
+        {/* TAB: KELOLA TP PKK (RW only; data access still enforced by Supabase RLS) */}
+        {adminTab === 'pkk' && !isRt && <PkkManage />}
 
         {/* TAB 9: AKUN & PASSWORD PENGURUS */}
         {adminTab === 'akun' && (

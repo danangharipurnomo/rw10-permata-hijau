@@ -67,11 +67,22 @@ describe('public TP PKK', () => {
     await screen.findByRole('alert');
     expect(screen.queryByText('Old officer')).toBeNull();
   });
-  it('offers a dedicated management route independent of the legacy dashboard', () => {
+  it('exposes management only through Panel Pengurus, not a second public login door', () => {
     const route = readFileSync(resolve(process.cwd(), 'src/app/pkk/manage/page.tsx'), 'utf8');
-    expect(route).toContain('<PkkManage />');
+    expect(route).not.toMatch(/<PkkManage\b|components\/PkkManage/);
+    expect(route).toContain('Panel Pengurus');
     const portal = readFileSync(resolve(process.cwd(), 'src/components/PkkPortal.tsx'), 'utf8');
-    expect(portal).toContain('href="/pkk/manage"');
+    expect(portal).not.toContain('/pkk/manage');
+    const dashboard = readFileSync(resolve(process.cwd(), 'src/components/AdminDashboard.tsx'), 'utf8');
+    expect(dashboard).toMatch(/adminTab === 'pkk' && !isRt && <PkkManage \/>/);
+    expect(dashboard).toContain('Kelola TP PKK');
+    const context = readFileSync(resolve(process.cwd(), 'src/context/Rw10Context.tsx'), 'utf8');
+    expect(context).toMatch(/rwOnlyTabs: AdminTab\[\] = \[[^\]]*'pkk'/);
+  });
+  it('lists the public menu without a management link', () => {
+    render(<PkkPortal variant="desktop" />);
+    fireEvent.click(screen.getByRole('button', { name: 'TP PKK' }));
+    expect(screen.queryByRole('link', { name: /kelola/i })).toBeNull();
   });
   it('shows verified published officer and gallery entries loaded from the isolated PKK table', async () => {
     vi.mocked(listPkkEntries).mockResolvedValueOnce([

@@ -147,6 +147,7 @@ export type AdminTab =
   | 'pengurus-rw'
   | 'pengurus-rt'
   | 'konten'
+  | 'pkk'
   | 'akun';
 
 export type ModalId =

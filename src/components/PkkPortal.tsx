@@ -3,7 +3,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Link from 'next/link';
 import { listPkkEntries, type PkkEntry } from '../lib/pkk';
 
 const POKJA = ['Pokja I', 'Pokja II', 'Pokja III', 'Pokja IV'] as const;
@@ -93,7 +92,6 @@ export default function PkkPortal({ variant, onNavigate }: { variant: 'desktop' 
                 {item.label}
               </button>
             ))}
-            <Link href="/pkk/manage" className="block px-3 py-2 text-sm text-teal-700 hover:bg-emerald-50">Kelola TP PKK (RW)</Link>
           </div>
         )}
       </div>

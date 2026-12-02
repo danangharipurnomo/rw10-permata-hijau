@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { listPkkEntries, validatePkkEntry, type PkkEntry } from './pkk';
 
@@ -55,6 +55,13 @@ describe('isolated PKK authorization and content', () => {
   it('uses a single PostgreSQL regex escape for the literal image extension dot', () => {
     const pattern = sql.match(/photo_path ~ '([^']+)'/)?.[1];
     expect(pattern).toBe(String.raw`^/pkk/[a-zA-Z0-9/_-]+\.(jpg|jpeg|png|webp)$`);
+  });
+  it('keeps PKK RLS isolated: no later migration opens rw10_pkk_entries to anon writes', () => {
+    const dir = resolve(process.cwd(), 'supabase/migrations');
+    for (const file of readdirSync(dir).filter((name) => name > '20261201_rw10_pkk.sql')) {
+      const text = readFileSync(resolve(dir, file), 'utf8');
+      expect(text, file).not.toMatch(/rw10_pkk_entries[\s\S]*(?:USING \(true\)|TO anon[^;]*(?:INSERT|UPDATE|DELETE)|GRANT (?:INSERT|UPDATE|DELETE|ALL)[^;]*anon)/i);
+    }
   });
   it('requires a real person name outside gallery and rejects invalid sections', () => {
     expect(() => validatePkkEntry({ ...entry, section: 'Pokja I' })).toThrow();

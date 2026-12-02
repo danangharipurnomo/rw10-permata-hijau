@@ -746,7 +746,7 @@ export function Rw10Provider({ children }: { children: React.ReactNode }) {
 
   const setAdminTab = useCallback(
     (tabName: AdminTab) => {
-      const rwOnlyTabs: AdminTab[] = ['keuangan', 'pengurus-rw', 'pengurus-rt', 'konten'];
+      const rwOnlyTabs: AdminTab[] = ['keuangan', 'pengurus-rw', 'pengurus-rt', 'konten', 'pkk'];
       if (session?.role === 'RT' && rwOnlyTabs.includes(tabName)) {
         showToast('Fitur ini khusus kewenangan Pengurus RW 10.', 'error');
         return;

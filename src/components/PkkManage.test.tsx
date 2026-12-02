@@ -35,14 +35,12 @@ describe('PKK manager authorization', () => {
   });
   it.each([
     ['Masuk', 'signInWithPassword', 'Gagal masuk'],
-    ['Daftar dan kirim konfirmasi', 'signUp', 'Gagal mendaftar'],
   ] as const)('reports a rejected %s request and reenables the form', async (button, method, prefix) => {
     auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
     auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
     auth[method].mockRejectedValue(new Error('network offline'));
     render(<PkkManage />);
     await screen.findByRole('button', { name: 'Masuk' });
-    if (method === 'signUp') fireEvent.click(screen.getByRole('button', { name: 'Buat akun' }));
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'rw@example.org' } });
     fireEvent.change(screen.getByLabelText('Kata sandi'), { target: { value: 'password123' } });
     fireEvent.click(screen.getByRole('button', { name: button }));
@@ -171,36 +169,15 @@ describe('PKK manager authorization', () => {
     expect(screen.getByText(/pemilik proyek.*keanggotaan RW/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /simpan/i })).toBeNull();
   });
-  it('registers an operator with a confirmation redirect but never unlocks management on signup', async () => {
+  it('offers no self-service signup; operator accounts are created by the project owner', async () => {
     auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
     auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
-    auth.signUp.mockResolvedValue({ data: { user: { id: 'new-user' }, session: null }, error: null });
     render(<PkkManage />);
-    fireEvent.click(await screen.findByRole('button', { name: /buat akun/i }));
-    expect(screen.getByText(/pendaftaran tidak memberikan hak kelola/i)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'operator@example.org' } });
-    fireEvent.change(screen.getByLabelText('Kata sandi'), { target: { value: 'unique-password' } });
-    fireEvent.click(screen.getByRole('button', { name: /daftar dan kirim konfirmasi/i }));
-    await waitFor(() => expect(auth.signUp).toHaveBeenCalledWith({
-      email: 'operator@example.org', password: 'unique-password',
-      options: { emailRedirectTo: `${window.location.origin}/pkk/manage` },
-    }));
-    expect(await screen.findByText(/periksa email/i)).toBeTruthy();
-    expect((screen.getByLabelText('Kata sandi') as HTMLInputElement).value).toBe('');
-    expect(screen.queryByRole('button', { name: /simpan/i })).toBeNull();
-    expect(auth.rpc).not.toHaveBeenCalled();
-  });
-  it('reports signup failure without showing a false confirmation or manager form', async () => {
-    auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
-    auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
-    auth.signUp.mockResolvedValue({ data: { user: null, session: null }, error: { message: 'Signup disabled' } });
-    render(<PkkManage />);
-    fireEvent.click(await screen.findByRole('button', { name: /buat akun/i }));
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'operator@example.org' } });
-    fireEvent.change(screen.getByLabelText('Kata sandi'), { target: { value: 'unique-password' } });
-    fireEvent.click(screen.getByRole('button', { name: /daftar dan kirim konfirmasi/i }));
-    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Gagal mendaftar: Signup disabled');
-    expect(screen.queryByRole('button', { name: /simpan/i })).toBeNull();
+    await screen.findByRole('button', { name: 'Masuk' });
+    expect(screen.queryByRole('button', { name: /buat akun|daftar/i })).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText(/tidak ada pendaftaran mandiri/i)).toBeTruthy();
+    expect(auth.signUp).not.toHaveBeenCalled();
   });
   it('offers email login rather than trusting the legacy browser admin role', async () => {
     auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });

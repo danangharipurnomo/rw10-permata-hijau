@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
 import { deletePkkEntry, listPkkEntries, PKK_SECTIONS, savePkkEntry, type PkkEntry } from '../lib/pkk';
 
@@ -13,7 +12,6 @@ export default function PkkManage() {
   const [form, setForm] = useState<PkkEntry>(blank);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [registering, setRegistering] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const checkId = useRef(0);
@@ -59,18 +57,9 @@ export default function PkkManage() {
     if (!supabase) return;
     setBusy(true); setMessage('');
     try {
-      if (registering) {
-        const { data, error } = await supabase.auth.signUp({
-          email, password, options: { emailRedirectTo: `${window.location.origin}/pkk/manage` },
-        });
-        if (error) setMessage('Gagal mendaftar: ' + error.message);
-        else if (data.session) setMessage('Akun dibuat, tetapi konfirmasi email tampaknya tidak aktif. Hubungi pemilik proyek untuk verifikasi dan pemberian akses RW; pendaftaran tidak memberi hak kelola.');
-        else setMessage('Permintaan pendaftaran diterima. Periksa email dan klik tautan konfirmasi, lalu kembali ke /pkk/manage untuk masuk. Hubungi pemilik proyek agar akun terverifikasi diberi akses RW; pendaftaran tidak memberi hak kelola.');
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) setMessage('Gagal masuk: ' + error.message);
-      }
-    } catch (err) { setMessage(`Gagal ${registering ? 'mendaftar' : 'masuk'}: ${err instanceof Error ? err.message : String(err)}`); }
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) setMessage('Gagal masuk: ' + error.message);
+    } catch (err) { setMessage(`Gagal masuk: ${err instanceof Error ? err.message : String(err)}`); }
     finally { setPassword(''); setBusy(false); }
   };
   const logout = async () => {
@@ -113,22 +102,21 @@ export default function PkkManage() {
   };
   const field = <K extends keyof PkkEntry>(key: K, value: PkkEntry[K]) => setForm((current) => ({ ...current, [key]: value }));
 
-  return <main className="mx-auto max-w-4xl p-5 sm:p-10 space-y-6">
-    <Link href="/" className="text-teal-700 underline">← Portal RW 10</Link>
-    <h1 className="text-2xl font-bold">Kelola TP PKK RW 10</h1>
-    <p className="text-sm text-slate-600">Akun Supabase Auth RW khusus TP PKK; login dashboard lama tidak memberi akses di sini.</p>
+  return <section className="max-w-4xl space-y-6">
+    <div>
+      <h1 className="text-2xl font-black text-slate-900">Kelola TP PKK</h1>
+      <p className="text-sm text-slate-500">Data TP PKK dilindungi di server. Untuk membuka editor, masuk sekali dengan email PKK yang sudah diberi akses RW oleh pemilik proyek. Akun dibuat oleh pemilik proyek; tidak ada pendaftaran mandiri.</p>
+    </div>
     {message && <p role="alert" className="rounded-lg bg-amber-50 p-3">{message}</p>}
     {access === 'loading' && <p>Memeriksa akses…</p>}
     {access === 'guest' && <div className="max-w-sm space-y-3">
       <form onSubmit={login} className="space-y-3">
-        {registering && <p className="text-sm text-slate-700">Gunakan email milik Anda dan buat kata sandi unik. Pendaftaran tidak memberikan hak kelola; hanya pemilik proyek dapat memberi keanggotaan RW setelah akun diverifikasi.</p>}
         <label className="block">Email<input aria-label="Email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="block w-full rounded border p-2" /></label>
-        <label className="block">Kata sandi<input aria-label="Kata sandi" type="password" required autoComplete={registering ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} className="block w-full rounded border p-2" /></label>
-        <button disabled={busy || !supabase} className="rounded bg-teal-700 px-4 py-2 text-white">{registering ? 'Daftar dan kirim konfirmasi' : 'Masuk'}</button>
+        <label className="block">Kata sandi<input aria-label="Kata sandi" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="block w-full rounded border p-2" /></label>
+        <button disabled={busy || !supabase} className="rounded bg-teal-700 px-4 py-2 text-white">Masuk</button>
       </form>
-      <button type="button" disabled={busy} onClick={() => { setRegistering(!registering); setPassword(''); setMessage(''); }} className="text-teal-700 underline">{registering ? 'Sudah punya akun? Masuk' : 'Buat akun'}</button>
     </div>}
-    {access === 'denied' && <><p>Anda tidak memiliki akses RW untuk TP PKK.</p><p>Setelah konfirmasi email, hubungi pemilik proyek untuk memverifikasi akun dan memberikan keanggotaan RW. Pendaftaran saja tidak memberi akses.</p><button onClick={logout} className="underline">Keluar</button></>}
+    {access === 'denied' && <><p>Anda tidak memiliki akses RW untuk TP PKK.</p><p>Hubungi pemilik proyek untuk memverifikasi akun dan memberikan keanggotaan RW.</p><button onClick={logout} className="underline">Keluar</button></>}
     {access === 'rw' && <>
       <button onClick={logout} className="text-teal-700 underline">Keluar dari akun PKK</button>
       <form onSubmit={save} className="space-y-3 rounded-xl border bg-white p-5">
@@ -150,5 +138,5 @@ export default function PkkManage() {
         </div>)}
       </section>
     </>}
-  </main>;
+  </section>;
 }
